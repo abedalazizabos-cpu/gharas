@@ -175,12 +175,14 @@ class CertificatesTest extends TestCase
         $sheikh = $this->teacher();
         $this->passedCourse($sheikh, $this->studentIn($this->circleFor($this->teacher())), ['starts_on' => now()->subWeek()->toDateString(), 'ends_on' => now()->subDay()->toDateString()]);
 
-        $this->actingAs($this->admin())->get(route('admin.reports.center'))->assertOk()->assertSee('دورات قسم السنة في الفترة')->assertSee('آداب حملة القرآن');
-        $this->actingAs($this->admin())->get(route('admin.reports.center', ['export' => 'pdf']))->assertOk();
+        // The period is given, so the test also passes on the 1st of a month (the course ended last month).
+        $period = ['from' => now()->subMonth()->toDateString(), 'to' => now()->toDateString()];
+        $this->actingAs($this->admin())->get(route('admin.reports.center', $period))->assertOk()->assertSee('دورات قسم السنة في الفترة')->assertSee('آداب حملة القرآن');
+        $this->actingAs($this->admin())->get(route('admin.reports.center', ['export' => 'pdf'] + $period))->assertOk();
         $this->assertStringContainsString('آداب حملة القرآن', PdfExport::lastText());
 
         $visitor = User::factory()->visitor()->create();
-        $this->actingAs($visitor)->get(route('visitor.reports.center'))->assertOk()->assertSee('آداب حملة القرآن');
+        $this->actingAs($visitor)->get(route('visitor.reports.center', $period))->assertOk()->assertSee('آداب حملة القرآن');
         $this->actingAs($visitor)->get(route('visitor.sunnah.index', ['export' => 'pdf']))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringContainsString('آداب حملة القرآن', PdfExport::lastText());
     }

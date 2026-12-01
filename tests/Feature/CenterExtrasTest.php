@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AttendanceRecord;
 use App\Models\CircleSession;
+use App\Models\ContactMessage;
 use App\Models\HonorEntry;
 use App\Models\MemorizationRecord;
 use App\Models\PushSubscription;
@@ -17,6 +18,7 @@ use App\Services\WebPushService;
 use App\Support\Hijri;
 use App\Support\PdfExport;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Tests\TestCase;
 
 class CenterExtrasTest extends TestCase
@@ -127,12 +129,14 @@ class CenterExtrasTest extends TestCase
         $this->get(route('home'))->assertOk()->assertSee(route('registration.create'));
         $this->get(route('login'))->assertOk()->assertSee('تسجيل طالب جديد');
         $form = ['student_name' => 'أنس محمد العلي', 'gender' => 'male', 'birth_date' => '2016-05-01', 'memorized_juz' => 2,
-            'guardian_name' => 'محمد العلي', 'guardian_phone' => '0599111222', 'relationship' => 'father', 'notes' => 'بعد العصر أفضل'];
+            'guardian_name' => 'محمد العلي', 'guardian_phone' => '0599111222', 'relationship' => 'father', 'notes' => 'بعد العصر أفضل', '_started' => $this->openedSecondsAgo(30)];
         $this->post(route('registration.store'), $form)->assertRedirect(route('registration.create'));
         $this->post(route('registration.store'), $form); // sent twice by mistake
         $this->assertSame(1, RegistrationRequest::count());
         $this->post(route('registration.store'), ['guardian_phone' => '123'] + $form)->assertSessionHasErrors('guardian_phone');
-        $this->post(route('registration.store'), ['website' => 'spam'] + $form);
+        // Spam is answered as if saved, and nothing is saved: the hidden field filled in, or sent back too fast (5 sends in 10 minutes is the limit here).
+        $this->post(route('registration.store'), ['website' => 'spam'] + $form)->assertSessionHas('registered');
+        $this->post(route('registration.store'), ['student_name' => 'آلي سريع', '_started' => $this->openedSecondsAgo(1)] + $form)->assertSessionHas('registered');
         $this->assertSame(1, RegistrationRequest::count());
 
         $this->assertSame(1, $admin->notifications()->count());
@@ -214,5 +218,27 @@ class CenterExtrasTest extends TestCase
 
         $this->actingAs($parent)->postJson(route('push.unsubscribe'), ['endpoint' => 'https://fcm.googleapis.com/fcm/send/abc'])->assertOk();
         $this->assertSame(0, PushSubscription::count());
+    }
+
+    private function openedSecondsAgo(int $seconds): string
+    {
+        return Crypt::encryptString((string) (time() - $seconds));
+    }
+
+    public function test_contact_form_keeps_out_spam_and_takes_real_messages(): void
+    {
+        $admin = $this->admin();
+        $this->get(route('home'))->assertOk()->assertSee('name="_started"', false)->assertSee('name="website"', false);
+        $form = ['name' => 'سائل', 'phone' => '0599123456', 'message' => 'السلام عليكم، متى يبدأ التسجيل؟', '_started' => $this->openedSecondsAgo(20)];
+
+        $this->post(route('contact.store'), ['website' => 'http://spam.example'] + $form)->assertSessionHas('success');
+        $this->post(route('contact.store'), ['_started' => $this->openedSecondsAgo(1)] + $form)->assertSessionHas('success');
+        $this->post(route('contact.store'), array_diff_key($form, ['_started' => 1]))->assertSessionHas('success');
+        $this->assertSame(0, ContactMessage::count());
+        $this->assertSame(0, $admin->notifications()->count());
+
+        $this->post(route('contact.store'), $form)->assertSessionHas('success');
+        $this->assertSame(1, ContactMessage::count());
+        $this->assertSame(1, $admin->notifications()->count());
     }
 }
