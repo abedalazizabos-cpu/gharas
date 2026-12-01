@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Support\Facades\Crypt;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -59,7 +60,8 @@ class AuthenticationTest extends TestCase
     {
         // The website's registration form only sends a request to the admin; it never creates an account.
         $users = User::count();
-        $this->post('/register', ['name' => 'x', 'email' => 'x@x.com', 'password' => 'password123'])->assertSessionHasErrors('student_name');
+        $started = Crypt::encryptString((string) (time() - 30));
+        $this->post('/register', ['name' => 'x', 'email' => 'x@x.com', 'password' => 'password123', '_started' => $started])->assertSessionHasErrors('student_name');
         $this->assertSame($users, User::count());
         $this->assertGuest();
 

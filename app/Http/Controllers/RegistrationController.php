@@ -6,6 +6,7 @@ use App\Models\RegistrationRequest;
 use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\SystemNotification;
+use App\Support\SpamGuard;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -22,8 +23,7 @@ class RegistrationController extends Controller
     public function store(Request $request)
     {
         abort_unless(Setting::get('registration_open', '1') === '1', 404);
-        // Hidden field that people never fill in; bots do.
-        if (filled($request->input('website'))) {
+        if (SpamGuard::isSpam($request)) {
             return redirect()->route('registration.create')->with('registered', true);
         }
         $request->merge(['guardian_phone' => User::normalizePhone($request->input('guardian_phone'))]);

@@ -139,6 +139,7 @@
                 @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
                 <form method="POST" action="{{ route('contact.store') }}" class="card card-body" novalidate>
                     @csrf
+                    @include('partials.spam-guard')
                     <div class="row g-3">
                         <x-field name="name" label="الاسم" required col="col-md-4" />
                         <x-field name="email" label="البريد الإلكتروني" type="email" col="col-md-4" />

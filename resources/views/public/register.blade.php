@@ -19,7 +19,7 @@
                 @if ($errors->any())<div class="alert alert-danger small">يرجى تصحيح الحقول المظللة بالأحمر.</div>@endif
                 <form method="POST" action="{{ route('registration.store') }}" novalidate>
                     @csrf
-                    <div class="d-none" aria-hidden="true"><label>الموقع <input name="website" tabindex="-1" autocomplete="off"></label></div>
+                    @include('partials.spam-guard')
                     <div class="row g-3">
                         <div class="col-12 fw-semibold text-success small"><i class="bi bi-person"></i> بيانات الطالب</div>
                         <x-field name="student_name" label="اسم الطالب الثلاثي" required col="col-12" maxlength="150" />

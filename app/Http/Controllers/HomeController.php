@@ -9,6 +9,7 @@ use App\Models\ContactMessage;
 use App\Models\User;
 use App\Notifications\SystemNotification;
 use App\Services\StatsService;
+use App\Support\SpamGuard;
 use Illuminate\Support\Facades\Notification;
 
 class HomeController extends Controller
@@ -26,6 +27,11 @@ class HomeController extends Controller
 
     public function contact(ContactRequest $request)
     {
+        $done = redirect()->to(route('home').'#contact')->with('success', 'تم استلام رسالتك، وسنتواصل معك قريباً بإذن الله.');
+        if (SpamGuard::isSpam($request)) {
+            return $done; // a bot: answered as if saved, nothing is saved or sent to the admins
+        }
+
         $message = ContactMessage::create($request->validated());
 
         Notification::send(
@@ -33,6 +39,6 @@ class HomeController extends Controller
             new SystemNotification('رسالة تواصل جديدة', "من {$message->name}", route('admin.contact.index'), 'envelope'),
         );
 
-        return redirect()->to(route('home').'#contact')->with('success', 'تم استلام رسالتك، وسنتواصل معك قريباً بإذن الله.');
+        return $done;
     }
 }
