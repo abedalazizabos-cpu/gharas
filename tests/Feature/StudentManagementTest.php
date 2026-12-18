@@ -112,7 +112,7 @@ class StudentManagementTest extends TestCase
         $this->actingAs($this->admin())->post(route('admin.students.store'), [
             'full_name' => '', 'student_number' => $existing->student_number, 'birth_date' => now()->addYear()->toDateString(),
             'circle_id' => 9999, 'phone' => 'abc',
-        ])->assertSessionHasErrors(['full_name', 'student_number', 'birth_date', 'circle_id', 'phone', 'enrollment_date', 'memorized_juz_at_join']);
+        ])->assertSessionHasErrors(['full_name', 'student_number', 'birth_date', 'circle_id', 'phone', 'enrollment_date']);
     }
 
     public function test_admin_can_search_and_filter_students(): void

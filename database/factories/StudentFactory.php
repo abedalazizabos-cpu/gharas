@@ -17,6 +17,7 @@ class StudentFactory extends Factory
             'full_name' => fake()->name(),
             'gender' => 'male',
             'enrollment_date' => now()->subMonth(),
+            'memorized_juz_at_join' => 0, // chosen by the admin: starts from juz 30
             'status' => 'active',
             'current_circle_id' => null,
         ];
