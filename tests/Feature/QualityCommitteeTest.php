@@ -136,6 +136,34 @@ class QualityCommitteeTest extends TestCase
         $this->assertSame([27], array_keys($service->forStudent($student)['missing_individual']));
     }
 
+    public function test_student_with_no_starting_point_starts_at_the_first_new_recitation(): void
+    {
+        $service = app(QualityService::class);
+        $student = $this->studentIn($this->circleFor($this->teacher()), ['memorized_juz_at_join' => null]);
+        $this->assertSame(30, $service->forStudent($student)['current_juz']);
+
+        // First «حفظ جديد» is in juz 29 (تبارك): ajza above it count as memorized before joining, no alert.
+        $this->newRecord($student, 67);
+        $this->assertSame(1, $student->fresh()->memorized_juz_at_join);
+        $this->assertSame([], $service->forStudent($student->fresh())['missing_individual']);
+
+        // Later records do not move the starting point: finishing juz 29 at the center needs its test.
+        $this->newRecord($student, 58);
+        $this->assertSame(1, $student->fresh()->memorized_juz_at_join);
+        $this->assertSame([29], array_keys($service->forStudent($student->fresh())['missing_individual']));
+
+        // A starting point chosen by the admin is kept, even 0.
+        $chosen = $this->studentIn($this->circleFor($this->teacher()), ['memorized_juz_at_join' => 0]);
+        $this->newRecord($chosen, 67);
+        $this->assertSame(0, $chosen->fresh()->memorized_juz_at_join);
+        $this->assertSame([30], array_keys($service->forStudent($chosen->fresh())['missing_individual']));
+
+        // The admin may leave it empty when adding a student.
+        $this->actingAs($this->admin())->post(route('admin.students.store'), ['full_name' => 'سعد علي', 'enrollment_date' => now()->toDateString(), 'memorized_juz_at_join' => '', 'guardian_phone' => '0551231299', 'guardian_name' => 'علي سعد'])
+            ->assertSessionHasNoErrors();
+        $this->assertNull(\App\Models\Student::where('full_name', 'سعد علي')->value('memorized_juz_at_join'));
+    }
+
     public function test_admin_manages_committee_criteria_and_ladder(): void
     {
         $admin = $this->admin();

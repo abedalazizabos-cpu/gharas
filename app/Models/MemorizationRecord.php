@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\DateOnly;
+use App\Support\Juz;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -52,6 +53,16 @@ class MemorizationRecord extends Model
     {
         static::saving(function (MemorizationRecord $record) {
             $record->grade = self::gradeForScore((int) $record->score);
+        });
+
+        // A student whose starting point the admin left unset starts where the first «حفظ جديد» is:
+        // every juz above it counts as memorized before joining, so no quality test is asked for it.
+        static::created(function (MemorizationRecord $record) {
+            if ($record->type !== 'new') {
+                return;
+            }
+            Student::whereKey($record->student_id)->whereNull('memorized_juz_at_join')
+                ->update(['memorized_juz_at_join' => 30 - Juz::of((int) $record->surah_id, (int) $record->from_ayah)]);
         });
     }
 
